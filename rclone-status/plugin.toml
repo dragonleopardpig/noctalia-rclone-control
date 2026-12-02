@@ -9,6 +9,13 @@ tags = ["cloud", "rclone", "mounts", "bar", "panel"]
 icon = "cloud"
 description = "Top bar rclone mount/remote status indicator with dropdown controls and quick Rclone Control launch."
 
+[[setting]]
+key = "bar_logo"
+type = "file"
+label_key = "settings.bar_logo.label"
+description_key = "settings.bar_logo.description"
+default = ""
+
 [[service]]
 id = "service"
 entry = "service.luau"

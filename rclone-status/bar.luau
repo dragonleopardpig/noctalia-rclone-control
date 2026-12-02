@@ -7,7 +7,13 @@ local current = noctalia.state.get("snapshot") or common.DEFAULT_SNAPSHOT
 
 local function render()
   local state = current.state or "ready"
-  barWidget.setGlyph(common.barGlyph(state))
+  local logo = noctalia.getConfig("bar_logo")
+  if (state == "ready" or state == "mounted" or state == "unconfigured")
+      and logo ~= nil and logo ~= "" and noctalia.fileExists(logo) then
+    barWidget.setImage(logo, false, 18)
+  else
+    barWidget.setGlyph(common.barGlyph(state))
+  end
   barWidget.setGlyphColor(common.barColor(state))
   if type(current.tooltip) == "table" and #current.tooltip > 0 then
     barWidget.setTooltip(current.tooltip)
