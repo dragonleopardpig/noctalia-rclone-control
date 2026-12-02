@@ -8,17 +8,17 @@ local current = noctalia.state.get("snapshot") or common.DEFAULT_SNAPSHOT
 local function render()
   local state = current.state or "ready"
   local logo = noctalia.getConfig("bar_logo")
-  local hasLogo = logo ~= nil and logo ~= "" and noctalia.fileExists(logo)
-  local children = {}
-  if hasLogo then
-    table.insert(children, ui.image({ path = logo, width = 18, height = 18, fit = "contain" }))
+  if logo ~= nil and logo ~= "" and noctalia.fileExists(logo) then
+    local hasStatus = state == "syncing" or state == "unconfigured" or common.FAILURE_STATES[state]
+    barWidget.render(ui.image({
+      path = logo, width = 18, height = 18, fit = "contain",
+      border = hasStatus and common.stateColor(state) or nil,
+      borderWidth = 1, radius = hasStatus and 3 or nil,
+    }))
+  else
+    local color = common.barColor(state)
+    barWidget.render(ui.glyph({ name = common.barGlyph(state), size = 18, color = color ~= "" and color or nil }))
   end
-  local color = common.barColor(state)
-  if not hasLogo or (state == "syncing" or state == "error" or state == "unconfigured") then
-    table.insert(children, ui.glyph({ name = common.barGlyph(state), size = hasLogo and 13 or 18, color = color ~= "" and color or nil }))
-  end
-  local stack = barWidget.isVertical() and ui.column or ui.row
-  barWidget.render(stack({ gap = 3, align = "center" }, children))
   if type(current.tooltip) == "table" and #current.tooltip > 0 then
     barWidget.setTooltip(current.tooltip)
   else

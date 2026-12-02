@@ -1,9 +1,9 @@
 -- Test local/rclone-status entries (service, bar, panel) under Luau with host stand-ins.
 
 local sharedState = {}
-local barLogo, shownLogo = "", nil
+local barLogo, renderedIcon = "", nil
 local stateWatchers = {}
-local barGlyphs, barColors, barTooltips, toggledPanels = {}, {}, {}, {}
+local barTooltips, toggledPanels = {}, {}
 local panelTrees, panelClosed, launchedCommands = {}, 0, {}
 local streamCallback = nil
 local nextRunResult = {
@@ -12,18 +12,7 @@ local nextRunResult = {
 }
 
 barWidget = {
-  isVertical = function() return false end,
-  render = function(tree)
-    shownLogo = nil
-    for _, child in ipairs(tree.children) do
-      if child.kind == "glyph" then
-        table.insert(barGlyphs, child.props.name)
-        table.insert(barColors, child.props.color or "")
-      elseif child.kind == "image" then
-        shownLogo = child.props.path
-      end
-    end
-  end,
+  render = function(icon) renderedIcon = icon end,
   setTooltip = function(t) table.insert(barTooltips, t) end,
 }
 
@@ -60,7 +49,7 @@ noctalia = {
   getConfig = function() return barLogo end,
   commandExists = function(name) return name == "noctalia-rclone-status" end,
   expandPath = function(p) return p end,
-  fileExists = function() return true end,
+  fileExists = function(path) return path ~= "/test/missing-logo.png" end,
   togglePanel = function(id) table.insert(toggledPanels, id) end,
   runStream = function(cmd, cb)
     assert(string.find(cmd, "noctalia%-rclone%-status watch"), cmd)
@@ -143,24 +132,27 @@ if TEST_ENTRY == "service" then
   onIpc("refresh", "")
   assert(sharedState.snapshot.state == "mounted", "service IPC refresh failed")
 elseif TEST_ENTRY == "bar" then
-  assert(barGlyphs[#barGlyphs] == "cloud-check", "expected cloud-check, got " .. tostring(barGlyphs[#barGlyphs]))
-  assert(barColors[#barColors] == "", "an idle icon keeps its own colour, got " .. tostring(barColors[#barColors]))
+  assert(renderedIcon.kind == "glyph" and renderedIcon.props.name == "cloud-check", "expected mounted fallback glyph")
+  assert(renderedIcon.props.color == nil, "fallback glyph uses the widget colour")
   onClick()
   assert(toggledPanels[#toggledPanels] == "local/rclone-status:panel", "onClick did not toggle panel")
   onRightClick()
   assert(launchedCommands[#launchedCommands][2] == "open-gui", "right click did not open GUI")
   barLogo = "/test/bar-logo.png"
   onConfigChanged()
-  assert(shownLogo == barLogo, "configured logo should replace the idle glyph")
+  assert(renderedIcon.kind == "image" and renderedIcon.props.path == barLogo, "expected one configured logo")
+  assert(renderedIcon.props.border == nil, "mounted logo has no outline")
 
   noctalia.state.set("snapshot", noctalia.json.decode('{"state":"syncing"}'))
-  assert(shownLogo == barLogo, "activity should keep the logo beside the status glyph")
-  assert(barGlyphs[#barGlyphs] == "cloud-upload", "expected cloud-upload while syncing")
-  assert(barColors[#barColors] == "", "a syncing icon keeps its own colour")
+  assert(renderedIcon.kind == "image" and renderedIcon.props.path == barLogo, "syncing keeps one logo")
+  assert(renderedIcon.props.border == "primary", "syncing is shown on the logo")
+  assert(barTooltips[#barTooltips][1].value == "Running 1 job", "sync activity is available in the tooltip")
   noctalia.state.set("snapshot", noctalia.json.decode('{"state":"error"}'))
-  assert(barGlyphs[#barGlyphs] == "alert-triangle", "expected alert-triangle on error")
-  assert(barColors[#barColors] == "error", "expected error color")
+  assert(renderedIcon.kind == "image" and renderedIcon.props.border == "error", "errors are shown on the logo")
+  barLogo = "/test/missing-logo.png"
   onConfigChanged()
+  assert(renderedIcon.kind == "glyph" and renderedIcon.props.name == "alert-triangle", "missing image uses one fallback glyph")
+  assert(renderedIcon.props.color == "error", "fallback glyph keeps the error colour")
 elseif TEST_ENTRY == "panel" then
   onOpen("")
   assert(#panelTrees >= 1, "panel did not render on open")
