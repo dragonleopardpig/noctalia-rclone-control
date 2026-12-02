@@ -12,12 +12,18 @@ local nextRunResult = {
 }
 
 barWidget = {
-  setGlyph = function(g)
+  isVertical = function() return false end,
+  render = function(tree)
     shownLogo = nil
-    table.insert(barGlyphs, g)
+    for _, child in ipairs(tree.children) do
+      if child.kind == "glyph" then
+        table.insert(barGlyphs, child.props.name)
+        table.insert(barColors, child.props.color or "")
+      elseif child.kind == "image" then
+        shownLogo = child.props.path
+      end
+    end
   end,
-  setImage = function(path) shownLogo = path end,
-  setGlyphColor = function(c) table.insert(barColors, c) end,
   setTooltip = function(t) table.insert(barTooltips, t) end,
 }
 
@@ -37,6 +43,7 @@ ui = {
   row = makeNode("row"),
   label = makeNode("label"),
   glyph = makeNode("glyph"),
+  image = makeNode("image"),
   button = makeNode("button"),
   toggle = makeNode("toggle"),
   input = makeNode("input"),
@@ -147,7 +154,7 @@ elseif TEST_ENTRY == "bar" then
   assert(shownLogo == barLogo, "configured logo should replace the idle glyph")
 
   noctalia.state.set("snapshot", noctalia.json.decode('{"state":"syncing"}'))
-  assert(shownLogo == nil, "activity should restore the status glyph")
+  assert(shownLogo == barLogo, "activity should keep the logo beside the status glyph")
   assert(barGlyphs[#barGlyphs] == "cloud-upload", "expected cloud-upload while syncing")
   assert(barColors[#barColors] == "", "a syncing icon keeps its own colour")
   noctalia.state.set("snapshot", noctalia.json.decode('{"state":"error"}'))
